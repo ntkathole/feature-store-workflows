@@ -1,0 +1,1309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>OpenShift AI — Feature Store user journey</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg:#0d1117;--panel:#161b22;--card:#21262d;--border:#30363d;
+  --text:#c9d1d9;--dim:#8b949e;--bright:#f0f6fc;
+  --blue:#58a6ff;--green:#3fb950;--orange:#f0883e;--purple:#a371f7;--pink:#db61a2;--teal:#39d2c0;
+  --blue-dim:#58a6ff22;--green-dim:#3fb95022;--orange-dim:#f0883e22;--purple-dim:#a371f722;--pink-dim:#db61a222;--teal-dim:#39d2c022;
+}
+body.light{
+  --bg:#f6f8fa;--panel:#fff;--card:#fff;--border:#d0d7de;
+  --text:#24292f;--dim:#656d76;--bright:#1f2328;
+  --blue:#0969da;--green:#1a7f37;--orange:#9a6700;--purple:#8250df;--pink:#bf3989;--teal:#1b7c83;
+  --blue-dim:#ddf4ff;--green-dim:#dafbe1;--orange-dim:#fff8c5;--purple-dim:#fbefff;--pink-dim:#ffeff7;--teal-dim:#dcf7f7;
+}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden}
+button,input,select{font-family:inherit}
+a{color:var(--blue)}
+.theme-float{position:fixed;top:16px;right:16px;z-index:100;width:36px;height:36px;border-radius:8px;border:1px solid var(--border);background:var(--panel);color:var(--text);cursor:pointer;font-size:16px}
+
+/* Landing — big play only */
+#landing{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:40px 24px;position:relative;text-align:center}
+#landing.hidden{display:none}
+.landing-bg{position:absolute;inset:0;pointer-events:none;background:
+  radial-gradient(ellipse 55% 40% at 25% 25%, var(--pink-dim), transparent),
+  radial-gradient(ellipse 50% 35% at 75% 30%, var(--purple-dim), transparent),
+  radial-gradient(ellipse 45% 30% at 50% 85%, var(--blue-dim), transparent)}
+.landing-inner{position:relative;z-index:1;max-width:520px}
+.kicker{font-size:13px;font-weight:600;color:var(--teal);letter-spacing:.04em;margin-bottom:12px}
+.title{
+  font-size:clamp(28px,5vw,40px);font-weight:800;letter-spacing:-.6px;margin-bottom:14px;line-height:1.15;
+  background:linear-gradient(135deg,var(--orange),var(--blue),var(--purple));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
+}
+.sub{font-size:15px;color:var(--dim);line-height:1.55;margin-bottom:36px}
+.sub b.fraud{color:var(--pink);-webkit-text-fill-color:var(--pink)}
+.sub b.ins{color:var(--purple);-webkit-text-fill-color:var(--purple)}
+.play-big{
+  width:120px;height:120px;border-radius:50%;border:2px solid var(--green);
+  background:var(--green-dim);color:var(--green);cursor:pointer;
+  font-size:42px;display:inline-flex;align-items:center;justify-content:center;
+  transition:transform .15s,box-shadow .2s,background .2s;box-shadow:0 0 0 0 var(--green);
+  animation:breathe 2.4s ease-in-out infinite;
+}
+.play-big:hover{transform:scale(1.06);background:var(--green);color:#0d1117;box-shadow:0 0 32px var(--green-dim)}
+.play-label{margin-top:18px;font-size:14px;font-weight:600;color:var(--bright)}
+.play-hint{margin-top:8px;font-size:12px;color:var(--dim);line-height:1.45}
+@keyframes breathe{0%,100%{box-shadow:0 0 0 0 transparent}50%{box-shadow:0 0 0 14px var(--green-dim)}}
+
+/* Play mode */
+#play{display:none;min-height:100vh;flex-direction:column}
+#play.on{display:flex}
+.play-top{flex-shrink:0;padding:10px 16px;border-bottom:1px solid var(--border);background:var(--panel);display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.play-top .back{padding:7px 12px;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--text);cursor:pointer;font-size:13px}
+.play-top .back:hover{border-color:var(--blue);color:var(--blue)}
+.play-top h2{font-size:14px;color:var(--bright);flex:1;min-width:120px}
+.play-top .ctrls{display:flex;gap:8px}
+.play-top .ctrl{padding:7px 12px;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--text);cursor:pointer;font-size:13px}
+.play-top .start{border-color:var(--green);color:var(--green)}
+.play-top .rst{border-color:var(--orange);color:var(--orange)}
+.step-rail{flex-shrink:0;padding:12px 16px 0;border-bottom:1px solid var(--border);background:var(--bg)}
+.step-rail .label{font-size:11px;color:var(--dim);margin-bottom:8px}
+.steps-h{display:flex;gap:8px;overflow-x:auto;padding-bottom:12px}
+.step-chip{
+  flex:0 0 auto;min-width:150px;max-width:210px;padding:8px 10px;border-radius:8px;
+  border:1px solid var(--border);background:var(--panel);font-size:11px;color:var(--dim);
+  cursor:pointer;line-height:1.3;text-align:left;
+}
+.step-chip .n{font-weight:700;margin-right:4px}
+.step-chip.active{border-color:var(--blue);color:var(--blue);background:var(--blue-dim)}
+.step-chip.done{border-color:var(--green);color:var(--green)}
+.step-chip:hover{border-color:var(--blue)}
+.narration{padding:10px 16px;background:var(--panel);border-bottom:1px solid var(--border);font-size:13px;color:var(--dim);line-height:1.45}
+.narration strong{color:var(--bright)}
+
+.stage{flex:1;display:flex;align-items:stretch;justify-content:center;padding:12px 16px 16px;min-height:0;overflow:hidden;position:relative}
+.shell{width:min(1120px,100%);height:100%;min-height:520px;display:flex;border:1px solid var(--border);border-radius:12px;overflow:hidden;background:var(--panel);box-shadow:0 0 40px #0004;position:relative}
+#modal-root{position:absolute;inset:0;z-index:40;pointer-events:none}
+#modal-root:not(:empty){pointer-events:auto}
+
+.nav{width:240px;background:#151515;color:#c7c7c7;flex-shrink:0;overflow-y:auto;padding:0 0 24px;display:flex;flex-direction:column;gap:0}
+body.light .nav{background:#212427}
+.nav .brand{padding:16px 16px 12px;font-size:13px;font-weight:700;color:#fff;letter-spacing:.01em;border-bottom:1px solid rgba(255,255,255,.08);margin-bottom:8px}
+.nav-group{display:flex;flex-direction:column;gap:2px;padding:0 8px;margin-bottom:4px}
+.nav-group + .nav-group{margin-top:12px}
+.nav .sec{
+  padding:10px 10px 6px;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;
+  color:#8a8d90;line-height:1.2;
+}
+.nav .sec-sub{
+  padding:2px 10px 6px 10px;font-size:12px;font-weight:500;color:#8a8d90;line-height:1.3;
+}
+.nav .nav-link{
+  display:flex;align-items:center;width:100%;text-align:left;
+  min-height:36px;padding:8px 12px;margin:0;
+  font-size:14px;line-height:1.3;color:#f0f0f0;background:transparent;border:0;
+  border-radius:4px;cursor:pointer;gap:8px;
+}
+.nav .nav-link:hover{background:rgba(255,255,255,.08);color:#fff}
+.nav .nav-link.on{background:rgba(88,166,255,.18);color:#fff;font-weight:600;box-shadow:inset 3px 0 0 var(--blue)}
+.nav .nav-link.sub{padding-left:24px;font-size:13px;min-height:32px;color:#c7c7c7}
+.nav .nav-link.sub.on{color:#fff}
+.nav .nav-link.nested{padding-left:36px;font-size:13px;min-height:32px;color:#a8a8a8}
+.nav .nav-link.nested.on{color:#fff}
+.nav .nav-link.muted{color:#8a8d90;cursor:default}
+.nav .nav-link.muted:hover{background:transparent;color:#8a8d90}
+.nav .nav-link.glow{outline:2px solid var(--blue);outline-offset:0}
+
+.main{flex:1;display:flex;flex-direction:column;min-width:0;background:var(--bg)}
+.topbar{padding:16px 24px 14px;background:var(--panel);border-bottom:1px solid var(--border)}
+.crumb{font-size:12px;color:var(--dim);margin-bottom:8px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.crumb button{background:none;border:0;color:var(--blue);cursor:pointer;font-size:12px;padding:0}
+.crumb .sep{opacity:.5}
+.toprow{display:flex;align-items:flex-start;gap:16px;flex-wrap:wrap}
+.toprow h1{font-size:24px;font-weight:700;color:var(--bright);flex:1;min-width:200px;letter-spacing:-.02em;line-height:1.25}
+.desc{font-size:14px;color:var(--dim);margin-top:6px;line-height:1.5;max-width:720px}
+.actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding-top:2px}
+.content{flex:1;padding:20px 24px 28px;overflow:auto;position:relative}
+.page-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px;flex-wrap:wrap}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;padding:8px 16px;border-radius:4px;border:1px solid var(--border);background:var(--card);color:var(--text);font-size:14px;cursor:pointer;line-height:1.2}
+.btn:hover{border-color:var(--blue)}
+.btn.primary{background:var(--blue);border-color:var(--blue);color:#0d1117;font-weight:600}
+body.light .btn.primary{color:#fff}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.glow{box-shadow:0 0 0 3px var(--blue-dim)}
+.chip{display:inline-flex;align-items:center;min-height:36px;padding:6px 14px;border-radius:4px;border:1px solid var(--border);font-size:14px;background:var(--card);cursor:pointer}
+.chip.glow{border-color:var(--blue);box-shadow:0 0 0 2px var(--blue-dim)}
+
+.fs-selector{display:flex;align-items:center;gap:10px}
+.fs-selector .lbl{font-size:14px;color:var(--text);white-space:nowrap}
+.fs-selector .wrap{position:relative}
+.fs-selector .toggle{
+  display:inline-flex;align-items:center;justify-content:space-between;gap:12px;
+  min-width:220px;min-height:36px;padding:6px 12px;border:1px solid var(--border);border-radius:4px;
+  background:var(--card);color:var(--text);font-size:14px;cursor:pointer;
+}
+.fs-selector .toggle:hover,.fs-selector .toggle.open{border-color:var(--blue)}
+.fs-selector .toggle.glow{box-shadow:0 0 0 2px var(--blue-dim);border-color:var(--blue)}
+.fs-selector .caret{opacity:.7;font-size:10px}
+.fs-menu{
+  position:absolute;top:calc(100% + 4px);left:0;z-index:30;min-width:280px;max-width:320px;
+  background:var(--panel);border:1px solid var(--border);border-radius:4px;
+  box-shadow:0 8px 24px rgba(0,0,0,.35);padding:8px 0;display:none;
+}
+.fs-menu.open{display:block}
+.fs-menu .search{padding:4px 12px 10px}
+.fs-menu .search input{
+  width:100%;min-height:36px;padding:8px 10px;border:1px solid var(--border);border-radius:4px;
+  background:var(--card);color:var(--text);font-size:14px;
+}
+.fs-menu .item{
+  display:block;width:100%;text-align:left;padding:8px 14px;border:0;background:transparent;
+  color:var(--text);font-size:14px;cursor:pointer;
+}
+.fs-menu .item:hover{background:var(--blue-dim)}
+.fs-menu .item.selected{font-weight:600;color:var(--blue)}
+.fs-menu .divider{height:1px;background:var(--border);margin:6px 0}
+.fs-menu .empty{padding:10px 14px;font-size:13px;color:var(--dim)}
+
+.filter-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:16px}
+.filter-bar select,.filter-bar input{
+  min-height:36px;padding:8px 12px;border:1px solid var(--border);border-radius:4px;
+  background:var(--card);color:var(--text);font-size:14px;
+}
+.filter-bar input{min-width:200px}
+.filter-bar select{min-width:140px}
+
+.table{width:100%;border-collapse:collapse;font-size:14px;background:var(--panel);border:1px solid var(--border);border-radius:4px;overflow:hidden}
+.table th{text-align:left;padding:12px 16px;border-bottom:1px solid var(--border);color:var(--dim);background:var(--card);font-weight:600;font-size:13px}
+.table td{padding:14px 16px;border-bottom:1px solid var(--border);vertical-align:middle}
+.table tr:last-child td{border-bottom:0}
+.table tr.clickable{cursor:pointer}
+.table tr.clickable:hover td,.table tr.glow td{background:var(--blue-dim)}
+.table a.name{font-weight:600;text-decoration:none;color:var(--blue)}
+.status{display:inline-flex;align-items:center;gap:8px}
+.status i{width:8px;height:8px;border-radius:50%;background:var(--green);flex-shrink:0}
+
+.grid{display:grid;gap:16px}
+.grid.2{grid-template-columns:1fr 1fr}
+.grid.3{grid-template-columns:1fr 1fr 1fr}
+@media(max-width:900px){.grid.3{grid-template-columns:1fr}.grid.2{grid-template-columns:1fr}}
+.card{border:1px solid var(--border);border-radius:4px;background:var(--panel);padding:20px}
+.card.glow{border-color:var(--blue);box-shadow:0 0 0 2px var(--blue-dim)}
+.card.clickable{cursor:pointer;transition:border-color .15s,background .15s}
+.card.clickable:hover{border-color:var(--blue)}
+.card h4{font-size:16px;font-weight:600;color:var(--bright);margin-bottom:6px;line-height:1.3}
+.card .meta{font-size:13px;color:var(--dim);line-height:1.45}
+.metric{font-size:28px;font-weight:700;color:var(--bright);margin-top:8px;letter-spacing:-.02em;line-height:1.1}
+.metric-label{font-size:13px;color:var(--dim);font-weight:500}
+.tag{display:inline-block;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:600;margin-top:12px}
+.tag.fraud{background:var(--pink-dim);color:var(--pink)}
+.tag.ins{background:var(--purple-dim);color:var(--purple)}
+.tag.ok{background:var(--green-dim);color:var(--green)}
+.tag.neutral{background:var(--card);color:var(--dim);border:1px solid var(--border)}
+.empty-state{text-align:center;padding:56px 32px;max-width:420px;margin:24px auto}
+.empty-state h4{font-size:18px;margin-bottom:8px;color:var(--bright)}
+.empty-state .meta{margin-bottom:20px}
+.feature-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.feature-chips span{padding:6px 10px;border-radius:4px;border:1px solid var(--border);background:var(--bg);font-size:13px;color:var(--text)}
+
+.modal-backdrop{position:absolute;inset:0;background:rgba(1,4,9,.72);display:flex;align-items:center;justify-content:center;padding:24px;z-index:40;backdrop-filter:blur(2px)}
+.modal{width:min(640px,100%);background:var(--panel);border:1px solid var(--border);border-radius:12px;overflow:hidden;max-height:min(560px,92%);display:flex;flex-direction:column;box-shadow:0 16px 48px rgba(0,0,0,.45)}
+.modal.modal-lg{width:min(720px,100%)}
+.modal.glow{box-shadow:0 0 0 2px var(--blue),0 16px 48px rgba(0,0,0,.45)}
+.modal-h{padding:18px 22px;border-bottom:1px solid var(--border);display:flex;align-items:flex-start;gap:12px;flex-shrink:0}
+.modal-h h3{font-size:18px;flex:1;color:var(--bright);line-height:1.3}
+.modal-h .sub{display:block;font-size:13px;font-weight:400;color:var(--dim);margin-top:4px}
+.modal-b{padding:20px 22px;overflow-y:auto;flex:1}
+.modal-f{padding:14px 22px;border-top:1px solid var(--border);display:flex;justify-content:flex-end;gap:10px;flex-shrink:0;background:var(--card)}
+.fs-option{display:flex;gap:12px;padding:14px;border:1px solid var(--border);border-radius:8px;margin-bottom:10px;align-items:flex-start;cursor:pointer;background:var(--bg)}
+.fs-option.on,.fs-option.glow{border-color:var(--blue);background:var(--blue-dim)}
+.fs-option strong{display:block;font-size:14px;color:var(--bright)}
+.fs-option span{font-size:12px;color:var(--dim);line-height:1.4}
+.form-row{margin-bottom:18px}
+.form-row:last-child{margin-bottom:0}
+.form-row label{display:block;font-size:13px;font-weight:600;margin-bottom:6px;color:var(--bright)}
+.form-row input,.form-row select{width:100%;padding:10px 12px;border:1px solid var(--border);border-radius:6px;background:var(--card);color:var(--text);font-size:14px}
+.form-row .help{font-size:12px;color:var(--dim);margin-top:6px;line-height:1.4}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:640px){.form-grid{grid-template-columns:1fr}}
+
+.nb{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;background:#0b1020;color:#d6deeb;border-radius:10px;padding:18px;line-height:1.6;white-space:pre-wrap;border:1px solid var(--border)}
+.nb .c{color:#6a9955}.nb .k{color:#569cd6}.nb .s{color:#ce9178}
+.nb.glow{outline:2px solid var(--teal);outline-offset:2px}
+.toast{position:absolute;bottom:20px;right:20px;background:var(--panel);border:1px solid var(--border);border-left:4px solid var(--green);padding:12px 16px;border-radius:6px;font-size:13px;z-index:50;max-width:300px;box-shadow:0 8px 24px rgba(0,0,0,.3)}
+.glow-pulse{animation:pulse .9s ease}
+@keyframes pulse{0%{box-shadow:0 0 0 0 var(--blue)}100%{box-shadow:0 0 0 10px transparent}}
+@media(max-width:700px){.shell{min-height:480px;flex-direction:column}.nav{width:100%;max-height:120px}.modal{width:100%;max-height:95%}}
+</style>
+</head>
+<body>
+<button class="theme-float" id="thm" title="Toggle theme">☾</button>
+
+<section id="landing">
+  <div class="landing-bg"></div>
+  <div class="landing-inner">
+    <div class="kicker">OpenShift AI · Feature Store</div>
+    <h1 class="title">Feature Store user journey</h1>
+    <p class="sub">
+      Create Data Science Projects first, then <b class="fraud">fraud-detection</b> and <b class="ins">insurance</b> feature stores,
+      browse Overview, create a workbench from a filterable project list, and use features in a notebook.
+    </p>
+    <button class="play-big" id="big-play" aria-label="Play journey">▶</button>
+    <div class="play-label">Play full journey</div>
+    <div class="play-hint">Projects → feature stores → browse → create workbench → notebook</div>
+  </div>
+</section>
+
+<section id="play">
+  <div class="play-top">
+    <button class="back" id="back">← Home</button>
+    <h2>Feature Store · end-to-end journey</h2>
+    <div class="ctrls">
+      <button class="ctrl start" id="play-btn">❚❚ Pause</button>
+      <button class="ctrl rst" id="reset">Restart</button>
+    </div>
+  </div>
+  <div class="step-rail">
+    <div class="label">Steps · click to jump</div>
+    <div class="steps-h" id="steps"></div>
+  </div>
+  <div class="narration" id="narration"></div>
+  <div class="stage">
+    <div class="shell">
+      <aside class="nav" id="nav"></aside>
+      <section class="main">
+        <div class="topbar" id="topbar"></div>
+        <div class="content" id="content"></div>
+      </section>
+      <div id="modal-root"></div>
+    </div>
+  </div>
+</section>
+
+<script>
+const PROJECTS = [
+  { id:'data-science-project-1', name:'data-science-project-1', displayName:'Fraud analytics', desc:'Home for the fraud-detection feature store', tag:'fraud' },
+  { id:'data-science-project-2', name:'data-science-project-2', displayName:'Insurance claims', desc:'Home for the insurance feature store', tag:'ins' },
+  { id:'data-science-project-3', name:'data-science-project-3', displayName:'Model training', desc:'Consumer project — connect workbenches to any store', tag:'ok' },
+];
+const STORES = [
+  { id:'fraud-detection', name:'fraud-detection', project:'data-science-project-1', features:3, tag:'fraud' },
+  { id:'insurance', name:'insurance', project:'data-science-project-2', features:3, tag:'ins' },
+];
+const FEATURES = [
+  { name:'transaction_amount', view:'txn_features', store:'fraud-detection', tag:'fraud' },
+  { name:'merchant_risk', view:'txn_features', store:'fraud-detection', tag:'fraud' },
+  { name:'device_fingerprint', view:'device_features', store:'fraud-detection', tag:'fraud' },
+  { name:'claim_amount', view:'claim_features', store:'insurance', tag:'ins' },
+  { name:'policy_tenure', view:'policy_features', store:'insurance', tag:'ins' },
+  { name:'risk_score', view:'policy_features', store:'insurance', tag:'ins' },
+];
+const FEATURE_VIEWS = [
+  { name:'txn_features', store:'fraud-detection', entities:['transaction'], features:2, tag:'fraud' },
+  { name:'device_features', store:'fraud-detection', entities:['device'], features:1, tag:'fraud' },
+  { name:'claim_features', store:'insurance', entities:['claim'], features:1, tag:'ins' },
+  { name:'policy_features', store:'insurance', entities:['policy'], features:2, tag:'ins' },
+];
+const ENTITIES = [
+  { name:'transaction', store:'fraud-detection', joinKey:'transaction_id', valueType:'STRING', tag:'fraud' },
+  { name:'device', store:'fraud-detection', joinKey:'device_id', valueType:'STRING', tag:'fraud' },
+  { name:'claim', store:'insurance', joinKey:'claim_id', valueType:'STRING', tag:'ins' },
+  { name:'policy', store:'insurance', joinKey:'policy_id', valueType:'STRING', tag:'ins' },
+];
+const CONNECTIONS = [
+  { workbench:'fraud-explorer', project:'data-science-project-1', stores:['fraud-detection'] },
+  { workbench:'claims-notebook', project:'data-science-project-2', stores:['insurance'] },
+  { workbench:'my-training-workbench', project:'data-science-project-3', stores:['fraud-detection','insurance'] },
+];
+
+/* Journey sync (createdProjectIds / createdIds):
+   0–1 projects empty / create DSP1
+   2+ DSP1 · 3 create DSP2 · 4+ DSP1+2 · 5 create DSP3 · 6+ all projects
+   7 settings empty · 8 create fraud · 9+ fraud · 10 create insurance · 11+ both
+   12 overview · 13 features · 14 project detail · 15–16 wb form · 17 linked · 18 notebook
+*/
+const STEPS = [
+  { title:'Projects · start empty', text:'Like the real dashboard, start on Projects. Create Data Science Projects before feature stores or workbenches.', route:'projects', glow:['nav-projects','btn-create-project'] },
+  { title:'Create Project 1', text:'Create data-science-project-1 (Fraud analytics) — the home for fraud-detection.', route:'projects', modal:'create-project', createProjectTarget:'data-science-project-1', glow:['btn-create-project','modal-create-project'] },
+  { title:'Project 1 listed', text:'Project 1 appears in the filterable list. Create Project 2 next.', route:'projects', glow:['nav-projects','row-proj-data-science-project-1','btn-create-project'] },
+  { title:'Create Project 2', text:'Create data-science-project-2 (Insurance claims) for the insurance feature store.', route:'projects', modal:'create-project', createProjectTarget:'data-science-project-2', glow:['btn-create-project','modal-create-project'] },
+  { title:'Filter projects', text:'Type in Filter by project name to narrow the list — same pattern as the dashboard.', route:'projects', glow:['nav-projects','dsp-filter','row-proj-data-science-project-1'] },
+  { title:'Create Project 3', text:'Create data-science-project-3 (Model training) as a consumer that will connect workbenches.', route:'projects', modal:'create-project', createProjectTarget:'data-science-project-3', glow:['btn-create-project','modal-create-project'] },
+  { title:'Three filterable projects', text:'All three Data Science Projects are listed and searchable. Feature stores come next.', route:'projects', glow:['nav-projects','dsp-filter','row-proj-data-science-project-1','row-proj-data-science-project-2','row-proj-data-science-project-3'] },
+  { title:'Settings → Feature stores', text:'Feature stores list starts empty. Admin creates stores under Settings → Environment setup → Feature stores.', route:'settings-fs', glow:['nav-settings-fs','btn-create'] },
+  { title:'Create fraud-detection', text:'Create fraud-detection and pick data-science-project-1 from the filterable project selector.', route:'settings-fs', modal:'create', createTarget:'fraud', createStoreProject:'data-science-project-1', glow:['btn-create','modal-create'] },
+  { title:'fraud-detection appears', text:'fraud-detection is listed under Project 1. Next, create the insurance store.', route:'settings-fs', glow:['row-fraud-detection','btn-create'] },
+  { title:'Create insurance', text:'Create insurance and pick data-science-project-2 from the filterable project selector.', route:'settings-fs', modal:'create', createTarget:'insurance', createStoreProject:'data-science-project-2', glow:['btn-create','modal-create','row-fraud-detection'] },
+  { title:'Both stores listed', text:'Admin list shows both stores. Filter by project or name like the real Feature stores page.', route:'settings-fs', glow:['row-fraud-detection','row-insurance'] },
+  { title:'Overview · all features', text:'Develop & train → Feature store → Overview with All feature stores shows both catalogs.', route:'fs-overview', glow:['nav-overview','chip-all','card-fraud','card-ins','stat-features'] },
+  { title:'Features from both stores', text:'Features page lists merchant_risk (fraud) and claim_amount (insurance) together.', route:'fs-features', glow:['nav-features','row-f-merchant_risk','row-f-claim_amount'] },
+  { title:'Open Project 3', text:'Open Model training (Project 3). Workbenches tab shows Create workbench — same as the real dashboard.', route:'project-detail', projectDetail:'data-science-project-3', glow:['nav-projects','btn-create-wb','tab-workbenches'] },
+  { title:'Create workbench · connect', text:'Create workbench in Project 3 and select fraud-detection and insurance to connect.', route:'wb-form', modal:'connect-fs', glow:['btn-select-fs','opt-fraud-detection','opt-insurance'] },
+  { title:'Stores on the form', text:'Workbench form shows both connected stores with read / write permission.', route:'wb-form', glow:['conn-fraud-detection','conn-insurance'] },
+  { title:'View linked workbenches', text:'From Overview, View connected workbenches shows links across Project 1, 2, and 3.', route:'fs-overview', modal:'connected-wb', glow:['btn-connected','modal-wb','wb-row-3'] },
+  { title:'Use features in notebook', text:'Feast SDK loads each connected store and reads online features.', route:'notebook', glow:['nb-block'] },
+];
+
+const state = {
+  route:'projects',
+  createdIds:[],
+  createdProjectIds:[],
+  selectedStores:[],
+  workbenchConnected:false,
+  modal:null, toast:null, projectForWb:'data-science-project-3',
+  projectDetail:'data-science-project-3',
+  glow:[], storeFilter:null, detail:'fraud-detection', createTarget:'fraud',
+  createProjectTarget:'data-science-project-1',
+  createStoreProject:'data-science-project-1',
+  // Filters
+  nameFilter:'',
+  projectFilter:'',
+  dspNameFilter:'',
+  fsMenuOpen:false,
+  fsMenuSearch:'',
+  projMenuOpen:false,
+  projMenuSearch:'',
+};
+
+let stepIndex = 0, running = false, timer = null, isDark = true;
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const hasGlow = (id) => state.glow.includes(id);
+
+function createdProjects() {
+  return PROJECTS.filter(p => state.createdProjectIds.includes(p.id));
+}
+function visibleDspProjects() {
+  let projects = createdProjects();
+  if (state.dspNameFilter.trim()) {
+    const q = state.dspNameFilter.trim().toLowerCase();
+    projects = projects.filter(p =>
+      p.name.toLowerCase().includes(q) ||
+      p.displayName.toLowerCase().includes(q) ||
+      (p.desc || '').toLowerCase().includes(q)
+    );
+  }
+  return projects;
+}
+function createdStores() {
+  return STORES.filter(s => state.createdIds.includes(s.id));
+}
+function visibleStores() {
+  let stores = createdStores();
+  if (state.storeFilter) stores = stores.filter(s => s.id === state.storeFilter);
+  return stores;
+}
+function adminStores() {
+  let stores = createdStores();
+  if (state.nameFilter.trim()) {
+    const q = state.nameFilter.trim().toLowerCase();
+    stores = stores.filter(s => s.name.toLowerCase().includes(q));
+  }
+  if (state.projectFilter) {
+    stores = stores.filter(s => s.project === state.projectFilter);
+  }
+  return stores;
+}
+function projectSelectorHtml(selectedId, glowId = 'proj-select') {
+  const projects = createdProjects().filter(p =>
+    !state.projMenuSearch ||
+    p.name.toLowerCase().includes(state.projMenuSearch.toLowerCase()) ||
+    p.displayName.toLowerCase().includes(state.projMenuSearch.toLowerCase())
+  );
+  const selected = PROJECTS.find(p => p.id === selectedId);
+  const label = selected ? selected.name : 'Select a project';
+  return `<div class="fs-selector" id="proj-selector">
+    <div class="wrap" style="width:100%">
+      <button type="button" class="toggle ${state.projMenuOpen?'open':''} ${hasGlow(glowId)?'glow':''}" data-action="toggle-proj-menu" aria-expanded="${state.projMenuOpen}" style="width:100%;justify-content:space-between">
+        <span>${esc(label)}</span><span class="caret">▾</span>
+      </button>
+      <div class="fs-menu ${state.projMenuOpen?'open':''}" role="listbox" style="min-width:100%">
+        <div class="search"><input id="proj-menu-search" placeholder="Filter by project name" value="${esc(state.projMenuSearch)}" autocomplete="off" /></div>
+        ${projects.length ? projects.map(p => `
+          <button type="button" class="item ${selectedId===p.id?'selected':''}" data-set-create-project="${p.id}">
+            <strong style="display:block">${esc(p.name)}</strong>
+            <span style="font-size:12px;color:var(--dim)">${esc(p.displayName)}</span>
+          </button>
+        `).join('') : `<div class="empty">${createdProjects().length ? 'No matching projects' : 'Create a Data Science Project first'}</div>`}
+      </div>
+    </div>
+  </div>`;
+}
+function visibleFeatures() {
+  let feats = FEATURES.filter(f => state.createdIds.includes(f.store));
+  if (state.storeFilter) feats = feats.filter(f => f.store === state.storeFilter);
+  return feats;
+}
+function visibleFeatureViews() {
+  let views = FEATURE_VIEWS.filter(v => state.createdIds.includes(v.store));
+  if (state.storeFilter) views = views.filter(v => v.store === state.storeFilter);
+  return views;
+}
+function visibleEntities() {
+  let ents = ENTITIES.filter(e => state.createdIds.includes(e.store));
+  if (state.storeFilter) ents = ents.filter(e => e.store === state.storeFilter);
+  return ents;
+}
+function storeSelectorLabel() {
+  if (!state.storeFilter) return 'All feature stores';
+  return state.storeFilter;
+}
+function featureStoreSelectorHtml(glowId = 'chip-all') {
+  const stores = createdStores().filter(s =>
+    !state.fsMenuSearch || s.name.toLowerCase().includes(state.fsMenuSearch.toLowerCase())
+  );
+  return `<div class="fs-selector" id="fs-selector">
+    <span class="lbl">Feature store</span>
+    <div class="wrap">
+      <button type="button" class="toggle ${state.fsMenuOpen?'open':''} ${hasGlow(glowId)?'glow':''}" data-action="toggle-fs-menu" aria-expanded="${state.fsMenuOpen}">
+        <span>${esc(storeSelectorLabel())}</span><span class="caret">▾</span>
+      </button>
+      <div class="fs-menu ${state.fsMenuOpen?'open':''}" role="listbox">
+        <div class="search"><input id="fs-menu-search" placeholder="Feature store name" value="${esc(state.fsMenuSearch)}" autocomplete="off" /></div>
+        <button type="button" class="item ${!state.storeFilter?'selected':''}" data-set-store="">All feature stores</button>
+        <div class="divider"></div>
+        ${stores.length ? stores.map(s => `
+          <button type="button" class="item ${state.storeFilter===s.id?'selected':''}" data-set-store="${s.id}">${esc(s.name)}</button>
+        `).join('') : `<div class="empty">${createdStores().length ? 'No matching results' : 'No feature stores created yet'}</div>`}
+      </div>
+    </div>
+  </div>`;
+}
+function visibleConnections() {
+  return CONNECTIONS.filter(c => {
+    if (!c.stores.every(id => state.createdIds.includes(id))) return false;
+    if (c.project === 'data-science-project-3') return state.workbenchConnected;
+    // Owner-project demo workbenches show once the store exists
+    return true;
+  });
+}
+
+/** Keep UI world aligned with playbook position (and when jumping steps). */
+function syncWorldFromStep(i) {
+  state.createdProjectIds = [];
+  if (i >= 2) state.createdProjectIds.push('data-science-project-1');
+  if (i >= 4) state.createdProjectIds.push('data-science-project-2');
+  if (i >= 6) state.createdProjectIds.push('data-science-project-3');
+  state.createdIds = [];
+  if (i >= 9) state.createdIds.push('fraud-detection');
+  if (i >= 11) state.createdIds.push('insurance');
+  state.selectedStores = i >= 15 ? [...state.createdIds] : [];
+  state.workbenchConnected = i >= 16;
+  state.projectForWb = 'data-science-project-3';
+  state.projectDetail = 'data-science-project-3';
+  if (state.createdIds.length) state.detail = state.createdIds[state.createdIds.length - 1];
+}
+
+function showHome() {
+  stopPlay();
+  $('landing').classList.remove('hidden');
+  $('play').classList.remove('on');
+}
+function startJourney() {
+  stepIndex = 0;
+  state.glow = [];
+  state.modal = null;
+  state.storeFilter = null;
+  state.nameFilter = '';
+  state.projectFilter = '';
+  state.dspNameFilter = '';
+  state.fsMenuOpen = false;
+  state.fsMenuSearch = '';
+  state.projMenuOpen = false;
+  state.projMenuSearch = '';
+  syncWorldFromStep(0);
+  $('landing').classList.add('hidden');
+  $('play').classList.add('on');
+  applyStep();
+  play(true);
+}
+
+function crumb(parts) {
+  return `<div class="crumb">${parts.map((p,i) => {
+    if (typeof p === 'string') return `${i?`<span class="sep">/</span>`:''}<span>${esc(p)}</span>`;
+    return `${i?`<span class="sep">/</span>`:''}<button data-go="${p.go}">${esc(p.label)}</button>`;
+  }).join('')}</div>`;
+}
+
+function renderNav() {
+  const r = state.route;
+  const onProjects = r === 'projects' || r === 'project-detail';
+  const onWb = r === 'wb-form' || r === 'notebook';
+  const onOverview = r === 'fs-overview';
+  const onFeatures = r === 'fs-features';
+  const onViews = r === 'fs-views';
+  const onEntities = r === 'fs-entities';
+  const onFsBrowse = onOverview || onFeatures || onViews || onEntities;
+  const onSettingsFs = r.startsWith('settings-fs');
+  $('nav').innerHTML = `
+    <div class="brand">OpenShift AI</div>
+
+    <div class="nav-group">
+      <button class="nav-link ${onProjects?'on':''} ${hasGlow('nav-projects')?'glow':''}" data-go="projects" id="nav-projects">Projects</button>
+    </div>
+
+    <div class="nav-group">
+      <div class="sec">Develop &amp; train</div>
+      <button class="nav-link sub ${onWb?'on':''}" data-go="wb-form">Workbenches</button>
+      <button class="nav-link sub ${onFsBrowse?'on':''}" data-go="fs-overview">Feature store</button>
+      <button class="nav-link nested ${onOverview?'on':''} ${hasGlow('nav-overview')?'glow':''}" data-go="fs-overview" id="nav-overview">Overview</button>
+      <button class="nav-link nested ${onFeatures?'on':''} ${hasGlow('nav-features')?'glow':''}" data-go="fs-features" id="nav-features">Features</button>
+      <button class="nav-link nested ${onViews?'on':''} ${hasGlow('nav-views')?'glow':''}" data-go="fs-views" id="nav-views">Feature views</button>
+      <button class="nav-link nested ${onEntities?'on':''} ${hasGlow('nav-entities')?'glow':''}" data-go="fs-entities" id="nav-entities">Entities</button>
+    </div>
+
+    <div class="nav-group">
+      <div class="sec">Settings</div>
+      <div class="sec-sub">Environment setup</div>
+      <button class="nav-link nested ${onSettingsFs?'on':''} ${hasGlow('nav-settings-fs')?'glow':''}" data-go="settings-fs" id="nav-settings-fs">Feature stores</button>
+      <button class="nav-link nested muted">Workbench images</button>
+      <button class="nav-link nested muted">Hardware profiles</button>
+    </div>`;
+  $('nav').querySelectorAll('[data-go]').forEach(el => el.onclick = () => {
+    stopPlay();
+    state.glow = [];
+    state.modal = null;
+    state.fsMenuOpen = false;
+    state.route = el.dataset.go;
+    renderUI();
+  });
+}
+
+function screenSettingsList() {
+  const allCreated = createdStores();
+  const stores = adminStores();
+  const projects = createdProjects();
+  const canCreate = projects.length > 0;
+  const rows = stores.map(s => `
+    <tr class="clickable ${hasGlow('row-'+s.id)?'glow':''}" data-open="${s.id}">
+      <td><a class="name" href="#">${esc(s.name)}</a></td>
+      <td>${esc(s.project)}</td>
+      <td><span class="status"><i></i>Ready</span></td>
+      <td>${s.features}</td>
+    </tr>`).join('');
+  $('topbar').innerHTML = `
+    ${crumb(['Settings','Environment setup','Feature stores'])}
+    <div class="toprow"><div style="flex:1"><h1>Feature stores</h1>
+      <p class="desc">Manage feature store instances for your organization.</p></div>
+      <div class="actions"><button class="btn primary ${hasGlow('btn-create')?'glow glow-pulse':''}" data-action="open-create" ${canCreate?'':'disabled'} title="${canCreate?'':'Create a Data Science Project first'}">Create feature store</button></div></div>`;
+  if (!allCreated.length) {
+    $('content').innerHTML = `
+      <div class="card empty-state">
+        <h4>No feature stores yet</h4>
+        <p class="meta">${canCreate ? 'Create a feature store in one of your Data Science Projects.' : 'Create a Data Science Project first, then come back here.'}</p>
+        ${canCreate
+          ? `<button class="btn primary ${hasGlow('btn-create')?'glow glow-pulse':''}" data-action="open-create">Create feature store</button>`
+          : `<button class="btn primary" data-go="projects">Go to Projects</button>`}
+      </div>${toastHtml()}`;
+  } else {
+    $('content').innerHTML = `
+      <div class="filter-bar">
+        <select id="project-filter" aria-label="Filter by project">
+          <option value="">Project</option>
+          ${projects.map(p => `<option value="${esc(p.id)}" ${state.projectFilter===p.id?'selected':''}>${esc(p.name)}</option>`).join('')}
+        </select>
+        <input id="name-filter" type="search" placeholder="Filter by name" value="${esc(state.nameFilter)}" aria-label="Filter by name" />
+        <span class="meta" style="color:var(--dim);font-size:13px;margin-left:auto">${stores.length} of ${allCreated.length}</span>
+      </div>
+      ${stores.length ? `<table class="table"><thead><tr><th>Name</th><th>Project</th><th>Status</th><th>Features</th></tr></thead>
+      <tbody>${rows}</tbody></table>` : `<div class="card empty-state"><h4>No matches</h4><p class="meta">Try a different name or project filter.</p></div>`}
+      ${toastHtml()}`;
+  }
+  $('content').querySelectorAll('[data-open]').forEach(tr => tr.onclick = () => {
+    stopPlay(); state.glow=[]; state.fsMenuOpen=false; state.detail=tr.dataset.open; state.route='settings-fs-detail'; renderUI();
+  });
+}
+
+function screenSettingsDetail() {
+  const s = createdStores().find(x => x.id === state.detail) || createdStores()[0];
+  if (!s) {
+    state.route = 'settings-fs';
+    return screenSettingsList();
+  }
+  const wbs = visibleConnections().filter(c => c.stores.includes(s.id));
+  $('topbar').innerHTML = `
+    ${crumb([{label:'Feature stores', go:'settings-fs'}, s.name])}
+    <div class="toprow"><div style="flex:1"><h1>${esc(s.name)}</h1><p class="desc">Feature store instance in ${esc(s.project)}</p></div>
+      <div class="actions"><button class="btn" data-go="settings-fs">Back to list</button></div></div>`;
+  $('content').innerHTML = `
+    <div class="grid 3" style="margin-bottom:16px">
+      <div class="card"><div class="metric-label">Status</div><div class="metric" style="font-size:18px;margin-top:10px"><span class="status"><i></i>Ready</span></div></div>
+      <div class="card"><div class="metric-label">Features</div><div class="metric">${s.features}</div></div>
+      <div class="card"><div class="metric-label">Project</div><div class="metric" style="font-size:15px;margin-top:12px">${esc(s.project)}</div></div>
+    </div>
+    <div class="card">
+      <h4>Connected workbenches</h4>
+      <p class="meta" style="margin:6px 0 14px">Workbenches across Data Science Projects that use this feature store.</p>
+      ${wbs.length ? `<table class="table"><thead><tr><th>Workbench</th><th>Project</th></tr></thead>
+      <tbody>${wbs.map(w=>`<tr><td>${esc(w.workbench)}</td><td>${esc(w.project)}</td></tr>`).join('')}</tbody></table>` :
+      `<p class="meta">No workbenches connected yet.</p>`}
+    </div>`;
+}
+
+function screenOverview() {
+  const stores = visibleStores();
+  const feats = visibleFeatures();
+  const views = visibleFeatureViews().length;
+  const ents = visibleEntities().length;
+  const hasAny = createdStores().length > 0;
+  $('topbar').innerHTML = `
+    ${crumb(['Develop & train','Feature store','Overview'])}
+    <div class="toprow"><div style="flex:1"><h1>Feature store overview</h1>
+      <p class="desc">${hasAny ? 'Centralized catalog for managing and serving features across your organization.' : 'Create a feature store in Settings to see features here.'}</p></div>
+      <div class="actions">
+        ${featureStoreSelectorHtml('chip-all')}
+        <button class="btn ${hasGlow('btn-connected')?'glow glow-pulse':''}" data-action="open-connected" ${hasAny?'':'disabled'}>View connected workbenches</button>
+      </div></div>`;
+  $('content').innerHTML = `
+    <div class="grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
+      <div class="card ${hasGlow('stat-features')?'glow':''}"><div class="metric-label">Feature stores</div><div class="metric">${state.storeFilter ? (stores.length?1:0) : createdStores().length}</div></div>
+      <div class="card clickable ${hasGlow('stat-features')?'glow':''}" id="stat-features" data-go="fs-features"><div class="metric-label">Features</div><div class="metric">${feats.length}</div></div>
+      <div class="card clickable" data-go="fs-views"><div class="metric-label">Feature views</div><div class="metric">${views}</div></div>
+      <div class="card clickable" data-go="fs-entities"><div class="metric-label">Entities</div><div class="metric">${ents}</div></div>
+    </div>
+    ${stores.length ? `<div class="grid 2">${stores.map(s=>`
+      <div class="card clickable ${hasGlow('card-'+(s.tag==='fraud'?'fraud':'ins'))?'glow':''}" data-go="fs-features" data-store="${s.id}">
+        <h4>${esc(s.name)}</h4><div class="meta">${esc(s.project)} · ${s.features} features</div>
+        <span class="tag ${s.tag}">${s.tag==='fraud'?'Fraud detection':'Insurance'}</span>
+      </div>`).join('')}</div>` : `<div class="card empty-state"><h4>${hasAny?'No match for this filter':'No feature stores'}</h4><p class="meta">${hasAny?'Choose All feature stores or another store.':'Nothing to browse until an admin creates a store.'}</p></div>`}
+    ${toastHtml()}`;
+  $('content').querySelectorAll('[data-store]').forEach(el => {
+    el.onclick = () => {
+      stopPlay();
+      state.glow = [];
+      state.fsMenuOpen = false;
+      state.storeFilter = el.dataset.store;
+      state.route = 'fs-features';
+      renderUI();
+    };
+  });
+}
+
+function screenFeatures() {
+  const feats = visibleFeatures();
+  const hasAny = createdStores().length > 0;
+  const rows = feats.map(f => `
+    <tr class="${hasGlow('row-f-'+f.name)?'glow':''}"><td><a class="name" href="#">${esc(f.name)}</a></td>
+    <td><a class="name" href="#" data-go="fs-views">${esc(f.view)}</a></td><td><span class="tag ${f.tag}">${esc(f.store)}</span></td></tr>`).join('');
+  $('topbar').innerHTML = `
+    ${crumb(['Develop & train','Feature store','Features'])}
+    <div class="toprow"><div style="flex:1"><h1>Features</h1>
+      <p class="desc">${hasAny ? 'Browse features across your feature stores.' : 'No features yet.'}</p></div>
+      <div class="actions">${featureStoreSelectorHtml('chip-all')}</div></div>`;
+  if (!hasAny) {
+    $('content').innerHTML = `<div class="card empty-state"><h4>No features</h4><p class="meta">Create a feature store first.</p></div>`;
+  } else if (!feats.length) {
+    $('content').innerHTML = `<div class="card empty-state"><h4>No features for this store</h4><p class="meta">Choose All feature stores or another store.</p></div>`;
+  } else {
+    $('content').innerHTML = `
+      <div class="page-toolbar"><span class="meta" style="color:var(--dim);font-size:13px">${feats.length} feature${feats.length===1?'':'s'}${state.storeFilter ? ` in ${esc(state.storeFilter)}` : ''}</span></div>
+      <table class="table"><thead><tr><th>Feature</th><th>Feature view</th><th>Feature store</th></tr></thead><tbody>${rows}</tbody></table>`;
+  }
+}
+
+function screenFeatureViews() {
+  const views = visibleFeatureViews();
+  const hasAny = createdStores().length > 0;
+  const rows = views.map(v => `
+    <tr class="${hasGlow('row-v-'+v.name)?'glow':''}">
+      <td><a class="name" href="#">${esc(v.name)}</a></td>
+      <td>${v.entities.map(e => `<a class="name" href="#" data-go="fs-entities">${esc(e)}</a>`).join(', ')}</td>
+      <td>${v.features}</td>
+      <td><span class="tag ${v.tag}">${esc(v.store)}</span></td>
+    </tr>`).join('');
+  $('topbar').innerHTML = `
+    ${crumb(['Develop & train','Feature store','Feature views'])}
+    <div class="toprow"><div style="flex:1"><h1>Feature views</h1>
+      <p class="desc">${hasAny ? 'Browse feature views across your feature stores.' : 'No feature views yet.'}</p></div>
+      <div class="actions">${featureStoreSelectorHtml('chip-all')}</div></div>`;
+  if (!hasAny) {
+    $('content').innerHTML = `<div class="card empty-state"><h4>No feature views</h4><p class="meta">Create a feature store first.</p></div>`;
+  } else if (!views.length) {
+    $('content').innerHTML = `<div class="card empty-state"><h4>No feature views for this store</h4><p class="meta">Choose All feature stores or another store.</p></div>`;
+  } else {
+    $('content').innerHTML = `
+      <div class="page-toolbar"><span class="meta" style="color:var(--dim);font-size:13px">${views.length} feature view${views.length===1?'':'s'}${state.storeFilter ? ` in ${esc(state.storeFilter)}` : ''}</span></div>
+      <table class="table"><thead><tr><th>Feature view</th><th>Entities</th><th>Features</th><th>Feature store</th></tr></thead><tbody>${rows}</tbody></table>`;
+  }
+}
+
+function screenEntities() {
+  const ents = visibleEntities();
+  const hasAny = createdStores().length > 0;
+  const rows = ents.map(e => `
+    <tr class="${hasGlow('row-e-'+e.name)?'glow':''}">
+      <td><a class="name" href="#">${esc(e.name)}</a></td>
+      <td>${esc(e.joinKey)}</td>
+      <td>${esc(e.valueType)}</td>
+      <td><span class="tag ${e.tag}">${esc(e.store)}</span></td>
+    </tr>`).join('');
+  $('topbar').innerHTML = `
+    ${crumb(['Develop & train','Feature store','Entities'])}
+    <div class="toprow"><div style="flex:1"><h1>Entities</h1>
+      <p class="desc">${hasAny ? 'Browse entities across your feature stores.' : 'No entities yet.'}</p></div>
+      <div class="actions">${featureStoreSelectorHtml('chip-all')}</div></div>`;
+  if (!hasAny) {
+    $('content').innerHTML = `<div class="card empty-state"><h4>No entities</h4><p class="meta">Create a feature store first.</p></div>`;
+  } else if (!ents.length) {
+    $('content').innerHTML = `<div class="card empty-state"><h4>No entities for this store</h4><p class="meta">Choose All feature stores or another store.</p></div>`;
+  } else {
+    $('content').innerHTML = `
+      <div class="page-toolbar"><span class="meta" style="color:var(--dim);font-size:13px">${ents.length} entit${ents.length===1?'y':'ies'}${state.storeFilter ? ` in ${esc(state.storeFilter)}` : ''}</span></div>
+      <table class="table"><thead><tr><th>Entity</th><th>Join key</th><th>Value type</th><th>Feature store</th></tr></thead><tbody>${rows}</tbody></table>`;
+  }
+}
+
+function storeOwnedByProject(projectId) {
+  return createdStores().find(s => s.project === projectId);
+}
+
+function screenProjects() {
+  const all = createdProjects();
+  const projects = visibleDspProjects();
+  const rows = projects.map(p => {
+    const store = storeOwnedByProject(p.id);
+    return `<tr class="clickable ${hasGlow('row-proj-'+p.id)?'glow':''}" data-open-proj="${p.id}">
+      <td><a class="name" href="#">${esc(p.displayName)}</a>
+        <div class="meta" style="margin-top:4px">${esc(p.name)}</div></td>
+      <td>${esc(p.desc)}</td>
+      <td>${store ? `<span class="tag ${store.tag}">${esc(store.name)}</span>` : '<span class="tag neutral">No store owned</span>'}</td>
+    </tr>`;
+  }).join('');
+  $('topbar').innerHTML = `
+    ${crumb(['Projects'])}
+    <div class="toprow"><div style="flex:1"><h1>Data Science Projects</h1>
+      <p class="desc">Create a project first. Then add feature stores and workbenches — same order as the real dashboard.</p></div>
+      <div class="actions"><button class="btn primary ${hasGlow('btn-create-project')?'glow glow-pulse':''}" data-action="open-create-project">Create project</button></div></div>`;
+  if (!all.length) {
+    $('content').innerHTML = `
+      <div class="card empty-state">
+        <h4>No projects yet</h4>
+        <p class="meta">Create a Data Science Project to organize feature stores and workbenches.</p>
+        <button class="btn primary ${hasGlow('btn-create-project')?'glow glow-pulse':''}" data-action="open-create-project">Create project</button>
+      </div>${toastHtml()}`;
+  } else {
+    $('content').innerHTML = `
+      <div class="filter-bar ${hasGlow('dsp-filter')?'glow':''}" id="dsp-filter" style="${hasGlow('dsp-filter')?'box-shadow:0 0 0 2px var(--blue-dim);border-radius:6px;padding:8px':''}">
+        <input id="dsp-name-filter" type="search" placeholder="Filter by project name" value="${esc(state.dspNameFilter)}" aria-label="Filter by project name" />
+        <span class="meta" style="color:var(--dim);font-size:13px;margin-left:auto">${projects.length} of ${all.length}</span>
+      </div>
+      ${projects.length
+        ? `<table class="table"><thead><tr><th>Name</th><th>Description</th><th>Feature store</th></tr></thead><tbody>${rows}</tbody></table>`
+        : `<div class="card empty-state"><h4>No matching projects</h4><p class="meta">Try a different name filter.</p></div>`}
+      ${toastHtml()}`;
+  }
+  $('content').querySelectorAll('[data-open-proj]').forEach(tr => tr.onclick = () => {
+    stopPlay();
+    state.glow = [];
+    state.projectDetail = tr.dataset.openProj;
+    state.projectForWb = tr.dataset.openProj;
+    state.route = 'project-detail';
+    renderUI();
+  });
+}
+
+function screenProjectDetail() {
+  const p = createdProjects().find(x => x.id === state.projectDetail) || createdProjects()[0];
+  if (!p) {
+    state.route = 'projects';
+    return screenProjects();
+  }
+  const store = storeOwnedByProject(p.id);
+  const wbs = visibleConnections().filter(c => c.project === p.id);
+  $('topbar').innerHTML = `
+    ${crumb([{label:'Projects', go:'projects'}, p.displayName])}
+    <div class="toprow"><div style="flex:1"><h1>${esc(p.displayName)}</h1>
+      <p class="desc">${esc(p.name)} · ${esc(p.desc)}</p></div>
+      <div class="actions"><button class="btn" data-go="projects">Back to projects</button></div></div>`;
+  $('content').innerHTML = `
+    <div style="display:flex;gap:8px;margin-bottom:16px;border-bottom:1px solid var(--border);padding-bottom:0">
+      <button class="btn ${hasGlow('tab-workbenches')?'glow':''}" style="border-radius:4px 4px 0 0;border-bottom:2px solid var(--blue)" id="tab-workbenches">Workbenches</button>
+      <button class="btn" style="opacity:.55" disabled>Pipelines</button>
+      <button class="btn" style="opacity:.55" disabled>Models</button>
+    </div>
+    <div class="card" style="margin-bottom:16px">
+      <div class="toprow" style="margin:0;align-items:center">
+        <div style="flex:1">
+          <h4 style="margin:0">Workbenches</h4>
+          <p class="meta" style="margin-top:6px">Create a workbench in this project, then connect feature stores.</p>
+        </div>
+        <button class="btn primary ${hasGlow('btn-create-wb')?'glow glow-pulse':''}" data-action="open-wb-form" id="btn-create-wb">Create workbench</button>
+      </div>
+    </div>
+    ${wbs.length ? `<table class="table"><thead><tr><th>Name</th><th>Status</th><th>Feature stores</th></tr></thead>
+      <tbody>${wbs.map(w=>`<tr><td><a class="name" href="#" data-go="notebook">${esc(w.workbench)}</a></td>
+        <td><span class="status"><i></i>Running</span></td>
+        <td>${w.stores.map(s=>`<span class="tag neutral" style="margin-right:4px">${esc(s)}</span>`).join('')}</td></tr>`).join('')}</tbody></table>` :
+      `<div class="card empty-state" style="margin:0 auto"><h4>No workbenches</h4><p class="meta">Create a workbench to develop models and use feature stores.</p>
+        <button class="btn primary ${hasGlow('btn-create-wb')?'glow glow-pulse':''}" data-action="open-wb-form">Create workbench</button></div>`}
+    <div class="card" style="margin-top:16px">
+      <h4>Feature store in this project</h4>
+      <p class="meta" style="margin:8px 0 0">${store ? `Owns <strong>${esc(store.name)}</strong>` : 'This project does not own a feature store. It can still connect to stores from other projects.'}</p>
+    </div>`;
+}
+
+function screenWbForm() {
+  const available = createdStores();
+  const selected = available.filter(s => state.selectedStores.includes(s.id));
+  const proj = PROJECTS.find(p => p.id === state.projectForWb);
+  $('topbar').innerHTML = `
+    ${crumb([{label:'Projects', go:'projects'}, {label: proj ? proj.displayName : state.projectForWb, go:'project-detail'}, 'Create workbench'])}
+    <div class="toprow"><div style="flex:1"><h1>Create workbench</h1>
+      <p class="desc">Configure a notebook and connect feature stores for training or experimentation.</p></div></div>`;
+  $('content').innerHTML = `
+    <div class="card" style="margin-bottom:16px">
+      <div class="form-row"><label>Name</label><input value="my-training-workbench" readonly/></div>
+      <div class="form-row" style="margin-bottom:0"><label>Project</label><input value="${esc(state.projectForWb)}" readonly/>
+        <div class="help">Workbench is created in the selected Data Science Project.</div></div>
+    </div>
+    <div class="card">
+      <h4>Connected feature stores</h4>
+      <p class="meta" style="margin:6px 0 14px">Select stores this workbench can use — including stores owned by other projects.</p>
+      ${selected.length?`<table class="table" style="margin-bottom:16px"><thead><tr><th>Instance</th><th>Project</th><th>Permission</th></tr></thead>
+        <tbody>${selected.map(s=>`<tr class="${hasGlow('conn-'+s.id)?'glow':''}"><td>${esc(s.name)}</td><td>${esc(s.project)}</td><td><span class="tag neutral">read / write</span></td></tr>`).join('')}</tbody></table>`:
+        `<p class="meta" style="margin-bottom:16px">${available.length ? 'No connected feature stores yet' : 'No feature stores available to connect yet'}</p>`}
+      <button class="btn primary ${hasGlow('btn-select-fs')?'glow glow-pulse':''}" data-action="open-connect" ${available.length?'':'disabled'}>Select feature stores</button>
+      <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:20px;padding-top:16px;border-top:1px solid var(--border)">
+        <button class="btn" data-go="project-detail">Cancel</button>
+        <button class="btn primary" data-action="submit-wb" ${state.workbenchConnected || selected.length ? '' : 'disabled'}>Create workbench</button>
+      </div>
+    </div>${toastHtml()}`;
+}
+
+function screenNotebook() {
+  const connected = state.selectedStores.filter(id => state.createdIds.includes(id));
+  const hasFraud = connected.includes('fraud-detection');
+  const hasIns = connected.includes('insurance');
+  $('topbar').innerHTML = `
+    ${crumb([{label: state.projectForWb, go:'projects'}, 'Workbenches', 'my-training-workbench'])}
+    <div class="toprow"><div style="flex:1"><h1>my-training-workbench</h1>
+      <p class="desc">Connected feature stores: ${connected.length ? connected.join(', ') : 'none'}</p></div>
+      <div class="actions"><button class="btn" data-go="wb-form">Edit workbench</button></div></div>`;
+  let code = `<span class="c"># Feature store configs available in this workbench</span>\n<span class="k">from</span> feast <span class="k">import</span> FeatureStore\n\n`;
+  if (hasFraud) {
+    code += `fraud = FeatureStore(fs_yaml_file=<span class="s">'feast-configs/fraud-detection'</span>)\n`;
+  }
+  if (hasIns) {
+    code += `ins = FeatureStore(fs_yaml_file=<span class="s">'feast-configs/insurance'</span>)\n`;
+  }
+  code += `\n`;
+  if (hasFraud) {
+    code += `fraud.get_online_features(\n    features=[<span class="s">'txn_features:merchant_risk'</span>, <span class="s">'txn_features:transaction_amount'</span>],\n    entity_rows=[{<span class="s">'customer_id'</span>: <span class="s">'C-100'</span>}],\n).to_dict()\n\n`;
+  }
+  if (hasIns) {
+    code += `ins.get_online_features(\n    features=[<span class="s">'claim_features:claim_amount'</span>, <span class="s">'policy_features:risk_score'</span>],\n    entity_rows=[{<span class="s">'policy_id'</span>: <span class="s">'P-42'</span>}],\n).to_dict()`;
+  }
+  if (!hasFraud && !hasIns) {
+    code += `<span class="c"># Connect a feature store on the workbench form first</span>`;
+  }
+  $('content').innerHTML = `<div class="nb ${hasGlow('nb-block')?'glow':''}" id="nb-block">${code}</div>`;
+}
+
+function modalCreateProject() {
+  if (state.modal!=='create-project') return '';
+  const p = PROJECTS.find(x => x.id === state.createProjectTarget) || PROJECTS[0];
+  return `<div class="modal-backdrop"><div class="modal ${hasGlow('modal-create-project')?'glow':''}" role="dialog" aria-modal="true">
+    <div class="modal-h">
+      <div style="flex:1">
+        <h3>Create project<span class="sub">Create a Data Science Project to organize your work.</span></h3>
+      </div>
+      <button class="btn" data-action="close-modal" aria-label="Close">✕</button>
+    </div>
+    <div class="modal-b">
+      <div class="form-row"><label>Name</label><input value="${esc(p.displayName)}" readonly/>
+        <div class="help">Display name shown in the Projects list.</div></div>
+      <div class="form-row"><label>Resource name</label><input value="${esc(p.name)}" readonly/>
+        <div class="help">OpenShift project / namespace name.</div></div>
+      <div class="form-row" style="margin-bottom:0"><label>Description</label><input value="${esc(p.desc)}" readonly/></div>
+    </div>
+    <div class="modal-f">
+      <button class="btn" data-action="close-modal">Cancel</button>
+      <button class="btn primary" data-action="submit-create-project">Create project</button>
+    </div>
+  </div></div>`;
+}
+
+function modalCreate() {
+  if (state.modal!=='create') return '';
+  const fraud = state.createTarget!=='insurance';
+  const name = fraud ? 'fraud-detection' : 'insurance';
+  const projectId = state.createStoreProject || (fraud ? 'data-science-project-1' : 'data-science-project-2');
+  const feats = fraud
+    ? ['transaction_amount','merchant_risk','device_fingerprint']
+    : ['claim_amount','policy_tenure','risk_score'];
+  return `<div class="modal-backdrop"><div class="modal modal-lg ${hasGlow('modal-create')?'glow':''}" role="dialog" aria-modal="true">
+    <div class="modal-h">
+      <div style="flex:1">
+        <h3>Create feature store<span class="sub">Configure a new Feature Store instance for your organization.</span></h3>
+      </div>
+      <button class="btn" data-action="close-modal" aria-label="Close">✕</button>
+    </div>
+    <div class="modal-b">
+      <div class="form-grid">
+        <div class="form-row"><label>Name</label><input value="${name}" readonly/>
+          <div class="help">Unique name for this feature store instance.</div></div>
+        <div class="form-row"><label>Data Science Project</label>
+          ${projectSelectorHtml(projectId, 'proj-select')}
+          <div class="help">Filter and select the project where the store is created.</div></div>
+      </div>
+      <div class="form-row" style="margin-top:8px">
+        <label>Registry</label>
+        <input value="SQL registry (default)" readonly/>
+        <div class="help">Feature definitions and metadata are stored in the registry.</div>
+      </div>
+      <div class="form-grid">
+        <div class="form-row"><label>Online store</label><input value="Enabled · Redis" readonly/></div>
+        <div class="form-row"><label>Offline store</label><input value="Enabled · Arrow / SQL" readonly/></div>
+      </div>
+      <div class="form-row">
+        <label>Example features included</label>
+        <div class="feature-chips">${feats.map(f=>`<span>${esc(f)}</span>`).join('')}</div>
+        <div class="help">Other Data Science Projects can connect workbenches to this store later.</div>
+      </div>
+    </div>
+    <div class="modal-f">
+      <button class="btn" data-action="close-modal">Cancel</button>
+      <button class="btn primary" data-action="submit-create" ${createdProjects().length?'':'disabled'}>Create feature store</button>
+    </div>
+  </div></div>`;
+}
+function modalConnectFs() {
+  if (state.modal!=='connect-fs') return '';
+  const stores = createdStores();
+  return `<div class="modal-backdrop"><div class="modal modal-lg" role="dialog" aria-modal="true">
+    <div class="modal-h">
+      <div style="flex:1">
+        <h3>Connect feature stores<span class="sub">Select feature stores to connect to this workbench.</span></h3>
+      </div>
+      <button class="btn" data-action="close-modal" aria-label="Close">✕</button>
+    </div>
+    <div class="modal-b">
+      ${stores.length ? stores.map(s=>{const on=state.selectedStores.includes(s.id);return `
+        <label class="fs-option ${on?'on':''} ${hasGlow('opt-'+s.id)?'glow':''}">
+          <input type="checkbox" data-toggle-store="${s.id}" ${on?'checked':''}/>
+          <div><strong>${esc(s.name)}</strong><span>${esc(s.project)} · Permission: read / write</span></div>
+        </label>`;}).join('') : `<p class="meta">No feature stores available yet.</p>`}
+    </div>
+    <div class="modal-f">
+      <button class="btn" data-action="close-modal">Cancel</button>
+      <button class="btn primary" data-action="apply-connect" ${stores.length?'':'disabled'}>Connect</button>
+    </div>
+  </div></div>`;
+}
+function modalConnectedWb() {
+  if (state.modal!=='connected-wb') return '';
+  const conns = visibleConnections();
+  return `<div class="modal-backdrop"><div class="modal modal-lg ${hasGlow('modal-wb')?'glow':''}" role="dialog" aria-modal="true">
+    <div class="modal-h">
+      <div style="flex:1">
+        <h3>Connected workbenches<span class="sub">Workbenches and projects using the selected feature store(s).</span></h3>
+      </div>
+      <button class="btn" data-action="close-modal" aria-label="Close">✕</button>
+    </div>
+    <div class="modal-b">
+      ${conns.length ? `<table class="table"><thead><tr><th>Workbench</th><th>Project</th><th>Feature stores</th></tr></thead>
+      <tbody>${conns.map((c,i)=>`<tr class="${hasGlow('wb-row-'+(i+1))?'glow':''}">
+        <td><a class="name" href="#">${esc(c.workbench)}</a></td>
+        <td>${esc(c.project)}</td>
+        <td>${c.stores.map(s=>`<span class="tag neutral" style="margin-right:4px">${esc(s)}</span>`).join('')}</td>
+      </tr>`).join('')}</tbody></table>` : `<p class="meta">No workbench connections yet. Connect a workbench to a feature store first.</p>`}
+    </div>
+    <div class="modal-f"><button class="btn primary" data-action="close-modal">Close</button></div>
+  </div></div>`;
+}
+
+function renderModals() {
+  const root = $('modal-root');
+  if (!root) return;
+  root.innerHTML = modalCreateProject() || modalCreate() || modalConnectFs() || modalConnectedWb() || '';
+}
+function toastHtml(){ return state.toast?`<div class="toast">${esc(state.toast)}</div>`:''; }
+
+function bind() {
+  document.querySelectorAll('#content [data-go], #topbar [data-go]').forEach(el => {
+    el.addEventListener('click', e => {
+      e.stopPropagation();
+      stopPlay();
+      state.glow = [];
+      state.modal = null;
+      state.fsMenuOpen = false;
+      state.route = el.dataset.go;
+      renderUI();
+    });
+  });
+  document.querySelectorAll('#content [data-action], #topbar [data-action], #modal-root [data-action]').forEach(el => {
+    el.addEventListener('click', e => {
+      e.stopPropagation();
+      const a = el.dataset.action;
+      if (a==='open-create-project'){
+        stopPlay();
+        const next = PROJECTS.find(p => !state.createdProjectIds.includes(p.id));
+        state.createProjectTarget = next ? next.id : PROJECTS[0].id;
+        state.modal = 'create-project';
+        state.glow = ['btn-create-project','modal-create-project'];
+        renderUI();
+      }
+      if (a==='submit-create-project'){
+        const id = state.createProjectTarget;
+        if (id && !state.createdProjectIds.includes(id)) state.createdProjectIds.push(id);
+        state.modal = null;
+        state.toast = `Created ${id}`;
+        setTimeout(()=>{state.toast=null;renderUI();},2000);
+        renderUI();
+      }
+      if (a==='open-create'){
+        stopPlay();
+        if (!createdProjects().length) {
+          state.toast = 'Create a Data Science Project first';
+          setTimeout(()=>{state.toast=null;renderUI();},2000);
+          renderUI();
+          return;
+        }
+        state.createTarget = state.createdIds.includes('fraud-detection') ? 'insurance' : 'fraud';
+        state.createStoreProject = state.createTarget === 'insurance' ? 'data-science-project-2' : 'data-science-project-1';
+        if (!state.createdProjectIds.includes(state.createStoreProject)) {
+          state.createStoreProject = state.createdProjectIds[0];
+        }
+        state.projMenuOpen = false;
+        state.projMenuSearch = '';
+        state.modal='create';
+        state.glow=['btn-create','modal-create'];
+        renderUI();
+      }
+      if (a==='close-modal'){ state.modal=null; state.toast=null; state.projMenuOpen=false; renderUI(); }
+      if (a==='submit-create'){
+        const id = state.createTarget === 'insurance' ? 'insurance' : 'fraud-detection';
+        if (!state.createdIds.includes(id)) state.createdIds.push(id);
+        state.detail = id;
+        state.modal=null;
+        state.projMenuOpen=false;
+        state.toast = `Created ${id}`;
+        setTimeout(()=>{state.toast=null;renderUI();},2000);
+        renderUI();
+      }
+      if (a==='open-wb-form'){
+        stopPlay();
+        state.glow = [];
+        state.modal = null;
+        state.projectForWb = state.projectDetail || state.projectForWb;
+        state.route = 'wb-form';
+        renderUI();
+      }
+      if (a==='submit-wb'){
+        stopPlay();
+        state.workbenchConnected = state.selectedStores.length > 0;
+        state.route = 'notebook';
+        state.toast = 'Workbench created';
+        setTimeout(()=>{state.toast=null;renderUI();},2000);
+        renderUI();
+      }
+      if (a==='open-connect'){ stopPlay(); state.modal='connect-fs'; state.glow=['btn-select-fs',...createdStores().map(s=>'opt-'+s.id)]; renderUI(); }
+      if (a==='apply-connect'){
+        if (!state.selectedStores.length) state.selectedStores = createdStores().map(s => s.id);
+        state.workbenchConnected = state.selectedStores.length > 0;
+        state.modal=null;
+        state.toast='Feature stores connected';
+        setTimeout(()=>{state.toast=null;renderUI();},2000);
+        renderUI();
+      }
+      if (a==='open-connected'){ stopPlay(); state.modal='connected-wb'; state.fsMenuOpen=false; state.glow=['btn-connected','modal-wb']; renderUI(); }
+      if (a==='toggle-fs-menu'){
+        stopPlay();
+        state.glow=[];
+        state.fsMenuOpen = !state.fsMenuOpen;
+        state.projMenuOpen = false;
+        if (!state.fsMenuOpen) state.fsMenuSearch = '';
+        renderUI();
+      }
+      if (a==='toggle-proj-menu'){
+        stopPlay();
+        state.projMenuOpen = !state.projMenuOpen;
+        if (!state.projMenuOpen) state.projMenuSearch = '';
+        renderUI();
+      }
+    });
+  });
+  document.querySelectorAll('[data-set-create-project]').forEach(el => {
+    el.addEventListener('click', e => {
+      e.stopPropagation();
+      state.createStoreProject = el.getAttribute('data-set-create-project');
+      state.projMenuOpen = false;
+      state.projMenuSearch = '';
+      renderUI();
+    });
+  });
+  document.querySelectorAll('#modal-root [data-toggle-store]').forEach(el => {
+    el.addEventListener('change', () => {
+      const id = el.dataset.toggleStore;
+      if (el.checked) { if (!state.selectedStores.includes(id)) state.selectedStores.push(id); }
+      else state.selectedStores = state.selectedStores.filter(x => x!==id);
+      renderUI();
+    });
+  });
+  document.querySelectorAll('[data-set-store]').forEach(el => {
+    el.addEventListener('click', e => {
+      e.stopPropagation();
+      stopPlay();
+      const v = el.getAttribute('data-set-store');
+      state.storeFilter = v || null;
+      state.fsMenuOpen = false;
+      state.fsMenuSearch = '';
+      state.glow = [];
+      renderUI();
+    });
+  });
+  const nameFilter = $('name-filter');
+  if (nameFilter) {
+    nameFilter.oninput = () => {
+      stopPlay();
+      state.nameFilter = nameFilter.value;
+      renderUI();
+      const again = $('name-filter');
+      if (again) { again.focus(); again.setSelectionRange(again.value.length, again.value.length); }
+    };
+  }
+  const projectFilter = $('project-filter');
+  if (projectFilter) {
+    projectFilter.onchange = () => {
+      stopPlay();
+      state.projectFilter = projectFilter.value;
+      renderUI();
+    };
+  }
+  const dspNameFilter = $('dsp-name-filter');
+  if (dspNameFilter) {
+    dspNameFilter.oninput = () => {
+      stopPlay();
+      state.dspNameFilter = dspNameFilter.value;
+      renderUI();
+      const again = $('dsp-name-filter');
+      if (again) { again.focus(); again.setSelectionRange(again.value.length, again.value.length); }
+    };
+  }
+  const fsSearch = $('fs-menu-search');
+  if (fsSearch) {
+    fsSearch.oninput = () => {
+      state.fsMenuSearch = fsSearch.value;
+      state.fsMenuOpen = true;
+      renderUI();
+      const again = $('fs-menu-search');
+      if (again) { again.focus(); again.setSelectionRange(again.value.length, again.value.length); }
+    };
+    fsSearch.onclick = e => e.stopPropagation();
+  }
+  const projSearch = $('proj-menu-search');
+  if (projSearch) {
+    projSearch.oninput = () => {
+      state.projMenuSearch = projSearch.value;
+      state.projMenuOpen = true;
+      renderUI();
+      const again = $('proj-menu-search');
+      if (again) { again.focus(); again.setSelectionRange(again.value.length, again.value.length); }
+    };
+    projSearch.onclick = e => e.stopPropagation();
+  }
+}
+
+function renderSteps() {
+  $('steps').innerHTML = STEPS.map((s,i) => {
+    const cls = i<stepIndex?'step-chip done':i===stepIndex?'step-chip active':'step-chip';
+    return `<button class="${cls}" data-i="${i}"><span class="n">${i+1}.</span>${esc(s.title)}</button>`;
+  }).join('');
+  $('steps').querySelectorAll('.step-chip').forEach(el => {
+    el.onclick = () => { stopPlay(); stepIndex=+el.dataset.i; applyStep(); };
+  });
+}
+
+function renderUI() {
+  renderNav();
+  if (state.route==='settings-fs') screenSettingsList();
+  else if (state.route==='settings-fs-detail') screenSettingsDetail();
+  else if (state.route==='fs-overview') screenOverview();
+  else if (state.route==='fs-features') screenFeatures();
+  else if (state.route==='fs-views') screenFeatureViews();
+  else if (state.route==='fs-entities') screenEntities();
+  else if (state.route==='projects') screenProjects();
+  else if (state.route==='project-detail') screenProjectDetail();
+  else if (state.route==='wb-form') screenWbForm();
+  else if (state.route==='notebook') screenNotebook();
+  else screenProjects();
+  renderModals();
+  bind();
+  renderSteps();
+}
+
+function applyStep() {
+  const step = STEPS[stepIndex];
+  if (!step) return;
+  syncWorldFromStep(stepIndex);
+  state.glow = step.glow||[];
+  state.modal = step.modal||null;
+  if (step.createTarget) state.createTarget = step.createTarget;
+  if (step.createProjectTarget) state.createProjectTarget = step.createProjectTarget;
+  if (step.createStoreProject) state.createStoreProject = step.createStoreProject;
+  if (step.projectDetail) {
+    state.projectDetail = step.projectDetail;
+    state.projectForWb = step.projectDetail;
+  }
+  if (step.detail) state.detail = step.detail;
+  state.route = step.route;
+  state.fsMenuOpen = false;
+  state.fsMenuSearch = '';
+  state.projMenuOpen = false;
+  state.projMenuSearch = '';
+  // Demo filter highlight on the two-projects step
+  if ((step.glow||[]).includes('dsp-filter') && stepIndex === 4) {
+    state.dspNameFilter = 'project-1';
+  } else if (!(step.glow||[]).includes('dsp-filter')) {
+    state.dspNameFilter = '';
+  }
+  // Playbook Overview step expects All feature stores
+  if ((step.glow||[]).includes('chip-all')) state.storeFilter = null;
+  $('narration').innerHTML = `<strong>${esc(step.title)}</strong> — ${esc(step.text)}`;
+  renderUI();
+}
+
+function stopPlay() {
+  running = false;
+  if (timer) { clearTimeout(timer); timer=null; }
+  $('play-btn').textContent = '▶ Play';
+}
+function play(force) {
+  if (running && !force) { stopPlay(); return; }
+  running = true;
+  $('play-btn').textContent = '❚❚ Pause';
+  const tick = () => {
+    if (!running) return;
+    applyStep();
+    if (stepIndex >= STEPS.length-1) { stopPlay(); return; }
+    timer = setTimeout(() => { stepIndex++; tick(); }, 2800);
+  };
+  tick();
+}
+
+$('big-play').onclick = startJourney;
+$('back').onclick = showHome;
+$('play-btn').onclick = () => { if (stepIndex >= STEPS.length-1) stepIndex = 0; play(); };
+$('reset').onclick = () => {
+  stopPlay();
+  stepIndex = 0;
+  state.glow = [];
+  state.modal = null;
+  state.storeFilter = null;
+  state.nameFilter = '';
+  state.projectFilter = '';
+  state.dspNameFilter = '';
+  state.fsMenuOpen = false;
+  state.fsMenuSearch = '';
+  state.projMenuOpen = false;
+  state.projMenuSearch = '';
+  syncWorldFromStep(0);
+  applyStep();
+  play(true);
+};
+$('thm').onclick = () => {
+  isDark = !isDark;
+  document.body.classList.toggle('light', !isDark);
+  $('thm').textContent = isDark ? '☾' : '☼';
+};
+</script>
+</body>
+</html>
